@@ -17,6 +17,7 @@ void adminMenu(void)
     if (strcmp(username, ADMIN_USERNAME) != 0 ||
         strcmp(password, ADMIN_PASSWORD) != 0) {
         printf("Invalid admin credentials.\n");
+        
         return;
     }
 

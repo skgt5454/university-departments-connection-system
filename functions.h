@@ -6,9 +6,9 @@ int main(void)
     int choice;
 
     do {
-        printf("\n============================================\n");
+        printf("\n=========================================\n");
         printf("   UNIVERSITY DEPARTMENT CONNECTION SYSTEM\n");
-        printf("============================================\n");
+        printf("==========================================\n");
         printf("1. Student Registration\n");
         printf("2. Student Login\n");
         printf("3. Faculty Login\n");

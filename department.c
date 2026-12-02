@@ -1,114 +1,90 @@
 #include <stdio.h>
-#include <string.h>
 #include "functions.h"
 
-#define ADMIN_USERNAME "admin"
-#define ADMIN_PASSWORD "admin123"
-
-void adminMenu(void)
+void addDepartment(void)
 {
-    char username[40], password[40];
-    int choice;
-
-    printf("\n--- Admin Login ---\n");
-    readLine("Username: ", username, sizeof(username));
-    readLine("Password: ", password, sizeof(password));
-
-    if (strcmp(username, ADMIN_USERNAME) != 0 ||
-        strcmp(password, ADMIN_PASSWORD) != 0) {
-        printf("Invalid admin credentials.\n");
-        
-        return;
-    }
-
-    printf("Admin login successful.\n");
-    do {
-        printf("\n--- Admin Dashboard ---\n");
-        printf("1. Add Department\n");
-        printf("2. Register Faculty\n");
-        printf("3. List Departments\n");
-        printf("4. List Faculty\n");
-        printf("5. List Students\n");
-        printf("0. Logout\n");
-        choice = readInt("Enter choice: ");
-
-        switch (choice) {
-            case 1: addDepartment(); break;
-            case 2: registerFaculty(); break;
-            case 3: viewDepartments(); break;
-            case 4: listFaculty(); break;
-            case 5: listStudents(); break;
-            case 0: printf("Admin logged out.\n"); break;
-            default: printf("Invalid choice.\n");
-        }
-    } while (choice != 0);
-}
-
-void registerFaculty(void)
-{
-    Faculty f;
+    Department d;
     FILE *fp;
-
-    printf("\n--- Register Faculty ---\n");
-    f.id = nextFacultyId();
-    readLine("Full name: ", f.name, sizeof(f.name));
-    readLine("Email: ", f.email, sizeof(f.email));
-
-    if (emailExists(f.email, 1, 1)) {
-        printf("This email is already registered.\n");
-        return;
-    }
-
-    readLine("Temporary password: ", f.password, sizeof(f.password));
-    f.departmentId = readInt("Department ID: ");
-    if (!departmentExists(f.departmentId)) {
-        printf("Department does not exist. Registration cancelled.\n");
-        return;
-    }
-    readLine("Designation: ", f.designation, sizeof(f.designation));
-
-    fp = fopen("faculty.dat", "ab");
-    if (!fp) {
-        printf("Could not open faculty database.\n");
-        return;
-    }
-    if (fwrite(&f, sizeof(Faculty), 1, fp) == 1)
-        printf("Faculty registered. Faculty ID: %d\n", f.id);
-    else
-        printf("Could not save faculty record.\n");
+    printf("\n--- Add Department ---\n");
+    readLine("Department name: ", d.name, (int)sizeof(d.name));
+    if (d.name[0] == '\0') { printf("Department name cannot be empty.\n"); return; }
+    d.id = nextDepartmentId();
+    d.hodId = readInt("HOD Faculty ID (enter 0 if not assigned): ");
+    d.nfaculty = 0;
+    fp = fopen("departments.dat", "ab");
+    if (fp == NULL) { printf("Could not open department database.\n"); return; }
+    if (fwrite(&d, sizeof(Department), 1, fp) == 1)
+        printf("Department added. Department ID: %d\n", d.id);
+    else printf("Could not save department.\n");
     fclose(fp);
 }
 
-void listStudents(void)
+void viewDepartments(void)
+{
+    Department d;
+    FILE *fp = fopen("departments.dat", "rb");
+    printf("\n--- University Departments ---\n");
+    if (fp == NULL) { printf("No departments have been added yet.\n"); return; }
+    while (fread(&d, sizeof(Department), 1, fp) == 1) {
+        printf("\nID: %d\nName: %s\nHOD Faculty ID: %d\nFaculty count: %d\n",
+               d.id, d.name, d.hodId, d.nfaculty);
+        printf("----------------------------------\n");
+    }
+    fclose(fp);
+}
+
+void updateDepartmentFacultyCount(int departmentId, int change)
+{
+    Department d;
+    FILE *fp = fopen("departments.dat", "rb+");
+    if (fp == NULL) return;
+    while (fread(&d, sizeof(Department), 1, fp) == 1) {
+        if (d.id == departmentId) {
+            long position = ftell(fp) - (long)sizeof(Department);
+            d.nfaculty += change;
+            if (d.nfaculty < 0) d.nfaculty = 0;
+            if (fseek(fp, position, SEEK_SET) == 0)
+                (void)fwrite(&d, sizeof(Department), 1, fp);
+            break;
+        }
+    }
+    fclose(fp);
+}
+
+void viewAnnouncements(int departmentId, int showAll)
+{
+    Announcement a;
+    int found = 0;
+    FILE *fp = fopen("announcements.dat", "rb");
+    printf("\n--- Announcements ---\n");
+    if (fp == NULL) { printf("No announcements available.\n"); return; }
+    while (fread(&a, sizeof(Announcement), 1, fp) == 1) {
+        if (showAll || a.departmentId == departmentId) {
+            printf("\n[%s] %s\n", a.date, a.title);
+            printf("%s\nDepartment ID: %d | Faculty ID: %d\n",
+                   a.message, a.departmentId, a.facultyId);
+            printf("----------------------------------\n");
+            found = 1;
+        }
+    }
+    fclose(fp);
+    if (!found) printf("No announcements for this department.\n");
+}
+
+void viewStudentsByDepartment(int departmentId)
 {
     Student s;
+    int found = 0;
     FILE *fp = fopen("students.dat", "rb");
-
-    printf("\n--- All Students ---\n");
-    if (!fp) {
-        printf("No student records found.\n");
-        return;
-    }
+    printf("\n--- Students in Department %d ---\n", departmentId);
+    if (fp == NULL) { printf("No student records found.\n"); return; }
     while (fread(&s, sizeof(Student), 1, fp) == 1) {
-        printf("ID: %d | Name: %s | Email: %s | Dept: %d | Semester: %d\n",
-               s.id, s.name, s.email, s.departmentId, s.semester);
+        if (s.departmentId == departmentId) {
+            printf("ID: %d | Name: %s | Email: %s | Semester: %d\n",
+                   s.id, s.name, s.email, s.semester);
+            found = 1;
+        }
     }
     fclose(fp);
-}
-
-void listFaculty(void)
-{
-    Faculty f;
-    FILE *fp = fopen("faculty.dat", "rb");
-
-    printf("\n--- All Faculty ---\n");
-    if (!fp) {
-        printf("No faculty records found.\n");
-        return;
-    }
-    while (fread(&f, sizeof(Faculty), 1, fp) == 1) {
-        printf("ID: %d | Name: %s | Email: %s | Dept: %d | Designation: %s\n",
-               f.id, f.name, f.email, f.departmentId, f.designation);
-    }
-    fclose(fp);
+    if (!found) printf("No students found in this department.\n");
 }

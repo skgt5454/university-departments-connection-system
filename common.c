@@ -1,84 +1,100 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <stddef.h>
+#include <errno.h>
+#include <limits.h>
 #include "functions.h"
 
-void studentRegistration(void)
+void readLine(const char *prompt, char *buffer, int size)
+{
+    size_t length;
+    int ch;
+
+    if (buffer == NULL || size <= 0) return;
+    printf("%s", prompt);
+    if (fgets(buffer, size, stdin) == NULL) {
+        buffer[0] = '\0';
+        return;
+    }
+
+    length = strlen(buffer);
+    if (length > 0 && buffer[length - 1] == '\n') {
+        buffer[length - 1] = '\0';
+    } else {
+        while ((ch = getchar()) != '\n' && ch != EOF) { }
+    }
+}
+
+int readInt(const char *prompt)
+{
+    char line[64];
+    char *end;
+    long value;
+
+    for (;;) {
+        readLine(prompt, line, (int)sizeof(line));
+        if (feof(stdin)) return 0;
+        errno = 0;
+        value = strtol(line, &end, 10);
+        if (line[0] != '\0' && end != line && *end == '\0' &&
+            errno != ERANGE && value >= INT_MIN && value <= INT_MAX) {
+            return (int)value;
+        }
+        printf("Please enter a valid whole number.\n");
+    }
+}
+
+int emailExists(const char *email, int checkStudents, int checkFaculty)
 {
     Student s;
+    Faculty f;
     FILE *fp;
 
-    printf("\n--- Student Registration ---\n");
-    s.id = nextStudentId();
-    readLine("Full name: ", s.name, sizeof(s.name));
-    readLine("Email: ", s.email, sizeof(s.email));
-
-    if (emailExists(s.email, 1, 1)) {
-        printf("This email is already registered.\n");
-        return;
-    }
-
-    readLine("Password: ", s.password, sizeof(s.password));
-    s.departmentId = readInt("Department ID: ");
-    if (!departmentExists(s.departmentId)) {
-        printf("That department ID does not exist. Registration cancelled.\n");
-        return;
-    }
-    s.semester = readInt("Current semester: ");
-
-    fp = fopen("students.dat", "ab");
-    if (!fp) {
-        printf("Could not open student database.\n");
-        return;
-    }
-    if (fwrite(&s, sizeof(Student), 1, fp) != 1) {
-        printf("Could not save student record.\n");
+    if (checkStudents && (fp = fopen("students.dat", "rb")) != NULL) {
+        while (fread(&s, sizeof(Student), 1, fp) == 1) {
+            if (strcmp(s.email, email) == 0) { fclose(fp); return 1; }
+        }
         fclose(fp);
-        return;
+    }
+    if (checkFaculty && (fp = fopen("faculty.dat", "rb")) != NULL) {
+        while (fread(&f, sizeof(Faculty), 1, fp) == 1) {
+            if (strcmp(f.email, email) == 0) { fclose(fp); return 1; }
+        }
+        fclose(fp);
+    }
+    return 0;
+}
+
+int departmentExists(int departmentId)
+{
+    Department d;
+    FILE *fp = fopen("departments.dat", "rb");
+    if (fp == NULL) return 0;
+    while (fread(&d, sizeof(Department), 1, fp) == 1) {
+        if (d.id == departmentId) { fclose(fp); return 1; }
     }
     fclose(fp);
-    printf("Registration successful! Your Student ID is %d.\n", s.id);
+    return 0;
 }
 
-void studentLogin(void)
+static int nextIdFromFile(const char *filename, size_t recordSize, size_t idOffset)
 {
-    char email[MAX_EMAIL], password[MAX_PASSWORD];
-    Student s;
-    FILE *fp = fopen("students.dat", "rb");
+    FILE *fp = fopen(filename, "rb");
+    int maxId = 0;
+    unsigned char record[sizeof(Announcement)];
+    if (fp == NULL) return 1;
 
-    printf("\n--- Student Login ---\n");
-    if (!fp) {
-        printf("No student records found. Register first.\n");
-        return;
-    }
-    readLine("Email: ", email, sizeof(email));
-    readLine("Password: ", password, sizeof(password));
-
-    while (fread(&s, sizeof(Student), 1, fp) == 1) {
-        if (strcmp(s.email, email) == 0 && strcmp(s.password, password) == 0) {
-            fclose(fp);
-            studentDashboard(&s);
-            return;
-        }
+    while (recordSize <= sizeof(record) && fread(record, recordSize, 1, fp) == 1) {
+        int id;
+        memcpy(&id, record + idOffset, sizeof(id));
+        if (id > maxId) maxId = id;
     }
     fclose(fp);
-    printf("Invalid email or password.\n");
+    return maxId + 1;
 }
 
-void studentDashboard(const Student *student)
-{
-    int choice;
-    do {
-        printf("\n--- Student Dashboard (%s) ---\n", student->name);
-        printf("1. View Departments\n");
-        printf("2. View Department Announcements\n");
-        printf("0. Logout\n");
-        choice = readInt("Enter choice: ");
-
-        switch (choice) {
-            case 1: viewDepartments(); break;
-            case 2: viewAnnouncements(student->departmentId, 0); break;
-            case 0: printf("Logged out.\n"); break;
-            default: printf("Invalid choice.\n");
-        }
-    } while (choice != 0);
-}
+int nextStudentId(void) { return nextIdFromFile("students.dat", sizeof(Student), offsetof(Student, id)); }
+int nextFacultyId(void) { return nextIdFromFile("faculty.dat", sizeof(Faculty), offsetof(Faculty, id)); }
+int nextDepartmentId(void) { return nextIdFromFile("departments.dat", sizeof(Department), offsetof(Department, id)); }
+int nextAnnouncementId(void) { return nextIdFromFile("announcements.dat", sizeof(Announcement), offsetof(Announcement, id)); }

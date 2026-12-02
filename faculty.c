@@ -1,110 +1,72 @@
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <stddef.h>
 #include "functions.h"
 
-void readLine(const char *prompt, char *buffer, int size)
+void facultyLogin(void)
 {
-    int ch;
-    printf("%s", prompt);
-    if (fgets(buffer, size, stdin) == NULL) {
-        buffer[0] = '\0';
+    char email[MAX_EMAIL], password[MAX_PASSWORD];
+    Faculty f;
+    FILE *fp = fopen("faculty.dat", "rb");
+
+    printf("\n--- Faculty Login ---\n");
+    if (!fp) {
+        printf("No faculty records found. Ask the admin to register faculty.\n");
         return;
     }
-    buffer[strcspn(buffer, "\n")] = '\0';
+    readLine("Email: ", email, sizeof(email));
+    readLine("Password: ", password, sizeof(password));
 
-    /* If input was longer than the buffer, discard the rest of that line. */
-    if (strchr(buffer, '\0') != NULL && strlen(buffer) == (size_t)(size - 1)) {
-        while ((ch = getchar()) != '\n' && ch != EOF) { }
-    }
-}
-
-int readInt(const char *prompt)
-{
-    char line[64];
-    char *end;
-    long value;
-
-    for (;;) {
-        readLine(prompt, line, sizeof(line));
-        value = strtol(line, &end, 10);
-        if (line[0] != '\0' && *end == '\0') {
-            return (int)value;
+    while (fread(&f, sizeof(Faculty), 1, fp) == 1) {
+        if (strcmp(f.email, email) == 0 && strcmp(f.password, password) == 0) {
+            fclose(fp);
+            facultyDashboard(&f);
+            return;
         }
-        printf("Please enter a valid number.\n");
     }
+    fclose(fp);
+    printf("Invalid email or password.\n");
 }
 
-int emailExists(const char *email, int checkStudents, int checkFaculty)
+void facultyDashboard(const Faculty *faculty)
 {
-    Student s;
-    Faculty f;
+    int choice;
+    do {
+        printf("\n--- Faculty Dashboard (%s) ---\n", faculty->name);
+        printf("1. View Students in My Department\n");
+        printf("2. Publish Announcement\n");
+        printf("0. Logout\n");
+        choice = readInt("Enter choice: ");
+
+        switch (choice) {
+            case 1: viewStudentsByDepartment(faculty->departmentId); break;
+            case 2: publishAnnouncement(faculty); break;
+            case 0: printf("Logged out.\n"); break;
+            default: printf("Invalid choice.\n");
+        }
+    } while (choice != 0);
+}
+
+void publishAnnouncement(const Faculty *faculty)
+{
+    Announcement a;
     FILE *fp;
 
-    if (checkStudents && (fp = fopen("students.dat", "rb")) != NULL) {
-        while (fread(&s, sizeof(Student), 1, fp) == 1) {
-            if (strcmp(s.email, email) == 0) {
-                fclose(fp);
-                return 1;
-            }
-        }
-        fclose(fp);
-    }
+    printf("\n--- Publish Announcement ---\n");
+    a.id = nextAnnouncementId();
+    a.facultyId = faculty->id;
+    a.departmentId = faculty->departmentId;
+    readLine("Title: ", a.title, sizeof(a.title));
+    readLine("Message: ", a.message, sizeof(a.message));
+    readLine("Date (e.g. 26-11-2026): ", a.date, sizeof(a.date));
 
-    if (checkFaculty && (fp = fopen("faculty.dat", "rb")) != NULL) {
-        while (fread(&f, sizeof(Faculty), 1, fp) == 1) {
-            if (strcmp(f.email, email) == 0) {
-                fclose(fp);
-                return 1;
-            }
-        }
-        fclose(fp);
+    fp = fopen("announcements.dat", "ab");
+    if (!fp) {
+        printf("Could not open announcements database.\n");
+        return;
     }
-    return 0;
-}
-
-int departmentExists(int departmentId)
-{
-    Department d;
-    FILE *fp = fopen("departments.dat", "rb");
-    if (!fp) return 0;
-
-    while (fread(&d, sizeof(Department), 1, fp) == 1) {
-        if (d.id == departmentId) {
-            fclose(fp);
-            return 1;
-        }
-    }
+    if (fwrite(&a, sizeof(Announcement), 1, fp) == 1)
+        printf("Announcement published successfully.\n");
+    else
+        printf("Could not save announcement.\n");
     fclose(fp);
-    return 0;
-}
-
-static int nextIdFromFile(const char *filename, size_t recordSize, size_t idOffset)
-{
-    FILE *fp = fopen(filename, "rb");
-    int maxId = 0;
-    unsigned char record[sizeof(Announcement)];
-    if (!fp) return 1;
-
-    while (fread(record, recordSize, 1, fp) == 1) {
-        int id;
-        memcpy(&id, record + idOffset, sizeof(int));
-        if (id > maxId) maxId = id;
-    }
-    fclose(fp);
-    return maxId + 1;
-}
-
-int nextStudentId(void) {
-    return nextIdFromFile("students.dat", sizeof(Student), offsetof(Student, id));
-}
-int nextFacultyId(void) {
-    return nextIdFromFile("faculty.dat", sizeof(Faculty), offsetof(Faculty, id));
-}
-int nextDepartmentId(void) {
-    return nextIdFromFile("departments.dat", sizeof(Department), offsetof(Department, id));
-}
-int nextAnnouncementId(void) {
-    return nextIdFromFile("announcements.dat", sizeof(Announcement), offsetof(Announcement, id));
 }

@@ -1,35 +1,37 @@
-#include <stdio.h>
-#include "functions.h"
+#ifndef FUNCTIONS_H
+#define FUNCTIONS_H
 
-int main(void)
-{
-    int choice;
+#include "structures.h"
 
-    do {
-        printf("\n=========================================\n");
-        printf("   UNIVERSITY DEPARTMENT CONNECTION SYSTEM\n");
-        printf("==========================================\n");
-        printf("1. Student Registration\n");
-        printf("2. Student Login\n");
-        printf("3. Faculty Login\n");
-        printf("4. Admin Login\n");
-        printf("5. View Departments\n");
-        printf("6. View All Announcements\n");
-        printf("0. Exit\n");
+/* Common input and file helpers */
+void readLine(const char *prompt, char *buffer, int size);
+int readInt(const char *prompt);
+int emailExists(const char *email, int checkStudents, int checkFaculty);
+int departmentExists(int departmentId);
+int nextStudentId(void);
+int nextFacultyId(void);
+int nextDepartmentId(void);
+int nextAnnouncementId(void);
 
-        choice = readInt("Enter your choice: ");
+/* Main modules */
+void adminMenu(void);
+void studentRegistration(void);
+void studentLogin(void);
+void facultyLogin(void);
+void viewDepartments(void);
+void viewAnnouncements(int departmentId, int showAll);
 
-        switch (choice) {
-            case 1: studentRegistration(); break;
-            case 2: studentLogin(); break;
-            case 3: facultyLogin(); break;
-            case 4: adminMenu(); break;
-            case 5: viewDepartments(); break;
-            case 6: viewAnnouncements(0, 1); break;
-            case 0: printf("Thank you for using the system!\n"); break;
-            default: printf("Invalid choice. Try again.\n");
-        }
-    } while (choice != 0);
+/* Admin operations */
+void addDepartment(void);
+void listStudents(void);
+void listFaculty(void);
+void registerFaculty(void);
 
-    return 0;
-}
+/* Authenticated dashboards */
+void studentDashboard(const Student *student);
+void facultyDashboard(const Faculty *faculty);
+void publishAnnouncement(const Faculty *faculty);
+void viewStudentsByDepartment(int departmentId);
+void updateDepartmentFacultyCount(int departmentId, int change);
+
+#endif

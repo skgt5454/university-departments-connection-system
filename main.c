@@ -26,8 +26,11 @@ int main(void)
             case 4: adminMenu(); break;
             case 5: viewDepartments(); break;
             case 6: viewAnnouncements(0, 1); break;
+            case 7: displayAdjacencyMatrix(); break;
+            case 8: breadthFirstTraversal(); break;
+            case 9: depthFirstTraversal(); break;
             case 0: printf("Thank you for using the system!\n"); break;
-            default: printf("Invalid choice.Try again.\n");
+            default: printf("Invalid choice. Try again.\n");
         }
     } while (choice != 0);
 

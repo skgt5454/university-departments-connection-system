@@ -37,6 +37,8 @@ void adminMenu(void)
             case 3: viewDepartments(); break;
             case 4: listFaculty(); break;
             case 5: listStudents(); break;
+            case 6: addDepartmentConnection(); break;
+            case 7: displayAdjacencyMatrix(); break;
             case 0: printf("Admin logged out.\n"); break;
             default: printf("Invalid choice.\n");
         }

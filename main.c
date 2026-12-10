@@ -15,6 +15,9 @@ int main(void)
         printf("4. Admin Login\n");
         printf("5. View Departments\n");
         printf("6. View All Announcements\n");
+        printf("7. Display Adjacency Matrix\n");
+        printf("8. Breadth-First Traversal\n");
+        printf("9. Depth-First Traversal\n");
         printf("0. Exit\n");
 
         choice = readInt("Enter your choice: ");

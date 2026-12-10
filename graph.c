@@ -16,7 +16,7 @@ static int loadGraph(Graph *g)
 
     memset(g, 0, sizeof(*g));
     fp = fopen(GRAPH_FILE, "rb");
-    if (fp == NULL) return 1; /* First run: empty graph */
+    if (fp == NULL) return 1; 
 
     readCount = fread(g, sizeof(*g), 1, fp);
     fclose(fp);
